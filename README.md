@@ -1,457 +1,343 @@
+# VESTRA
 
-# VESTRA — Multi-Vendor Fashion E-Commerce Platform
+> Full-stack multi-vendor fashion e-commerce platform built with React, Node.js, Express, and MongoDB.
 
-![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
-![Express.js](https://img.shields.io/badge/Express.js-5-000000?logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)
-![Render](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=black)
+[![React](https://img.shields.io/badge/React-18-blue?logo=react)](https://react.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-18+-green?logo=node.js)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-4.18-black?logo=express)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green?logo=mongodb)](https://www.mongodb.com/)
+[![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
+[![Razorpay](https://img.shields.io/badge/Razorpay-Payments-blue)](https://razorpay.com/)
 
-A modern, full-stack, multi-vendor fashion e-commerce platform built using the MERN stack.
-
-VESTRA provides a luxury-inspired online shopping experience while allowing independent fashion sellers to manage their products, inventory, and orders through dedicated seller dashboards.
-
-The platform includes role-based functionality for **Customers, Sellers, and Administrators**.
+VESTRA connects independent fashion brands with consumers through a centralized digital marketplace. It features multi-tenant store management, decoupled multi-vendor order fulfillment, Razorpay online payments with HMAC SHA-256 verification, and dedicated seller analytics.
 
 ---
 
-## Live Demo
+## Table of Contents
 
-**Live Website:**  
-https://vestra-delta-three.vercel.app
-
-**Backend API:**  
-https://vestra-api-bznn.onrender.com
-
-**GitHub Repository:**  
-https://github.com/dulmisliyanage/VESTRA
-
----
-
-## Project Overview
-
-VESTRA is designed to connect fashion-conscious customers with independent fashion brands through a centralized online marketplace.
-
-The application combines a minimalist user interface with essential e-commerce functionality, including product discovery, seller management, secure authentication, inventory tracking, and order processing.
-
-### Project Objectives
-
-- Develop a complete full-stack e-commerce application.
-- Implement authentication and role-based authorization.
-- Support multiple independent sellers.
-- Provide product and inventory management.
-- Build a functional shopping cart and checkout system.
-- Implement administrative workflows.
-- Create a responsive, modern shopping experience.
-- Deploy the application using cloud hosting services.
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Features](#features)
+- [Engineering Highlights](#engineering-highlights)
+- [Multi-Vendor Flow](#multi-vendor-flow)
+- [API Endpoints](#api-endpoints)
+- [Getting Started](#getting-started)
+- [Security & Reliability](#security--reliability)
+- [Deployment](#deployment)
+- [Author](#author)
 
 ---
 
-## Technology Stack
+## Overview
 
-### Frontend
+Unlike standard single-seller e-commerce websites, VESTRA operates on a multi-vendor model:
 
-- React.js
-- Vite
-- Tailwind CSS
-- React Router
-- Axios
-- Context API
-- JavaScript (ES6+)
-
-### Backend
-
-- Node.js
-- Express.js
-- RESTful APIs
-- JWT Authentication
-- HTTP-only Cookies
-
-### Database
-
-- MongoDB Atlas
-- Mongoose
-
-### Cloud Services
-
-- Cloudinary — Product image storage
-- Vercel — Frontend hosting
-- Render — Backend hosting
-- MongoDB Atlas — Cloud database
-
-### Development Tools
-
-- Visual Studio Code
-- Git
-- GitHub
-- npm
+- **Decoupled Order Fulfillment:** A single customer checkout can include items from different independent merchants. Each merchant fulfills and updates their own items independently.
+- **Brand Boutiques:** Verified merchants receive their own public boutique storefront (`/stores/:slug`) showcasing their exclusive collection and brand bio.
+- **Dual-Mode Transactions:** Resilient inventory locking that works seamlessly on distributed MongoDB Replica Sets as well as standalone instances with atomic rollback logic.
+- **Payment Verification:** Razorpay payment integration using server-side HMAC SHA-256 signatures and idempotency key checks to prevent duplicate charges.
+- **Secure Uploads:** Binary magic-byte inspection (checking raw 12-byte signatures) to block non-image files disguised with image extensions.
 
 ---
 
-## Key Features
+## Architecture
 
-### Customer Features
+VESTRA uses a three-tier architecture with stateless JWT authentication and Role-Based Access Control (RBAC):
 
-- Customer registration and login
-- Browse fashion products
-- Search products
-- Paginated product listings
-- View detailed product information
-- Select product variants
-- Add products to shopping cart
-- Update cart quantities
-- Remove products from cart
-- Online payment via Razorpay (UPI, Cards, NetBanking) & Cash-on-delivery checkout
-- View order history
-- Track order status
+```mermaid
+flowchart TD
+    subgraph Client["Client Layer (React 18 SPA)"]
+        UI["Tailwind CSS Responsive UI"]
+        State["State (AuthContext + CartContext)"]
+        Axios["Axios (withCredentials: true)"]
+        UI --> State --> Axios
+    end
 
-### Seller Features
+    subgraph Gateway["API Gateway & Security Layer"]
+        CORS["CORS Protection"]
+        RateLimit["Rate Limiting & Body Parsers"]
+        AuthGuards["JWT Middleware (customer | seller | admin)"]
+        CORS --> RateLimit --> AuthGuards
+    end
 
-- Seller application process
-- Administrator approval workflow
-- Dedicated seller dashboard
-- Create new products
-- Edit existing products
-- Delete products
-- Upload product images
-- Manage product variants
-- Manage inventory and stock
-- View customer orders
-- Update order fulfillment status
+    subgraph Services["Application Services (Express / Node.js)"]
+        AuthService["Auth Controller"]
+        CatalogService["Catalog & Variant Engine"]
+        OrderService["Order & Transaction Engine"]
+        UploadService["Upload Controller (Magic-Byte Sniffer)"]
+        PaymentService["Razorpay Payment Engine"]
+        AdminService["Admin Controller (KYC & Stores)"]
+    end
 
-### Administrator Features
+    subgraph Data["Persistence & Cloud Services"]
+        MongoDB[(MongoDB Atlas<br/>Users, Stores, Products, Orders)]
+        Cloudinary[(Cloudinary CDN<br/>Auto-WebP Transcoding)]
+        Razorpay[(Razorpay Gateway<br/>UPI, RuPay, Cards)]
+    end
 
-- Administrator authentication
-- Role-based access control
-- Review seller applications
-- Approve or reject seller applications
-- Manage platform products
-- Manage orders
-- Administrative dashboard
+    Axios -->|HTTPS / REST API| CORS
+    AuthGuards --> AuthService
+    AuthGuards --> CatalogService
+    AuthGuards --> OrderService
+    AuthGuards --> UploadService
+    AuthGuards --> PaymentService
+    AuthGuards --> AdminService
 
-### User Interface Features
+    CatalogService --> MongoDB
+    OrderService --> MongoDB
+    AuthService --> MongoDB
+    AdminService --> MongoDB
 
-- Luxury-inspired minimalist design
-- Responsive layouts
-- Animated homepage product carousel
-- Product image galleries
-- Product browsing and navigation
-- Interactive shopping cart
-- Dedicated customer, seller, and admin interfaces
-
----
-
-## Application Architecture
-
-VESTRA follows a client-server architecture.
-
-```text
-                  CUSTOMER / SELLER / ADMIN
-                            |
-                            v
-                    React Frontend
-                       (Vercel)
-                            |
-                            v
-                       REST API
-                            |
-                            v
-                    Express Backend
-                       (Render)
-                            |
-              +-------------+-------------+
-              |                           |
-              v                           v
-         MongoDB Atlas                Cloudinary
-          (Database)                (Image Storage)
-```
-
-### Project Structure
-
-```text
-VESTRA/
-|
-|-- client/
-|   |-- public/
-|   |-- src/
-|   |   |-- components/
-|   |   |-- contexts/
-|   |   |-- pages/
-|   |   |-- services/
-|   |   |-- App.jsx
-|   |   |-- main.jsx
-|   |
-|   |-- package.json
-|   |-- vite.config.js
-|
-|-- server/
-|   |-- controllers/
-|   |-- middleware/
-|   |-- models/
-|   |-- routes/
-|   |-- server.js
-|   |-- package.json
-|
-|-- .gitignore
-|-- README.md
+    UploadService -->|RAM Stream| Cloudinary
+    OrderService -->|Orders API / Webhooks| Razorpay
+    PaymentService -->|HMAC Verification| Razorpay
 ```
 
 ---
 
-## Authentication and Authorization
+## Features
 
-VESTRA implements JWT-based authentication using HTTP-only cookies.
+### Customer Experience
+- **Catalog & Search:** Category filters (Men, Women, Unisex, Accessories, Footwear) and instant search.
+- **Multi-Variant Garments:** Apparel options with real-time size, color, SKU selection, and live inventory feedback.
+- **Address Book:** Customer delivery address book with 1-click address autofill during checkout.
+- **Unified Multi-Vendor Cart:** Add items from multiple independent stores into a single checkout cart.
+- **Razorpay Integration:** UPI, NetBanking, and credit/debit card support in Indian Rupees (INR).
+- **Order Tracking & Cancellation:** Live order timeline with automatic inventory restoration when an order is cancelled.
 
-The platform supports three main user roles:
+### Seller Studio
+- **Store Application:** Customer-to-seller onboarding flow (`/seller/apply`) with admin review states.
+- **Live Sales Dashboard:** Real-time metrics showing total revenue, order count, and units sold.
+- **Product Management:** Create and edit listings with multi-variant stock matrices and status controls (`draft`, `active`, `archived`).
+- **Brand Boutique:** Dedicated public showcase page (`/stores/:slug`) displaying store description and collection.
+- **Item Fulfillment:** Fulfill and update shipping status on the seller's specific items within multi-vendor orders.
 
-| Role | Access |
-|------|--------|
-| Customer | Shopping, cart, checkout, order history |
-| Seller | Product management, inventory, order fulfillment |
-| Administrator | Seller approvals, product and order administration |
-
-Protected backend endpoints enforce authorization based on the authenticated user's role.
-
----
-
-## Shopping and Checkout Workflow
-
-The customer shopping process follows these steps:
-
-1. Browse the product collection.
-2. Select a product.
-3. Choose the required product variant.
-4. Add the product to the cart.
-5. Review cart items and quantities.
-6. Enter checkout information.
-7. Place an online payment order (via Razorpay) or Cash on Delivery.
-8. View the order confirmation and order history.
-
-The backend handles stock validation and order creation.
-
-MongoDB transactions are used to coordinate order creation and inventory updates.
-
-Checkout idempotency handling helps prevent duplicate order creation.
+### Administrator Console
+- **Store Moderation:** Review and approve or reject seller applications with automated role elevation.
+- **Platform Orders:** System-wide view of all transactions across all sellers.
+- **COD Reconciliation:** Confirm Cash-on-Delivery payments once items are delivered.
 
 ---
 
-## Seller Workflow
+## Engineering Highlights
 
-1. A user submits a seller application.
-2. An administrator reviews the application.
-3. The administrator approves or rejects the request.
-4. An approved seller accesses seller functionality.
-5. The seller creates products and uploads images.
-6. Product variants and inventory are managed.
-7. Customer orders can be viewed and fulfilled.
+### 1. Dual-Mode Concurrency & Transaction Fallback
+Multi-item checkout requires atomic inventory deduction. However, standalone MongoDB instances fail when calling replica set transaction methods. VESTRA dynamically checks cluster topology:
+
+```javascript
+function supportsTransactions() {
+    try {
+        const client = mongoose.connection.getClient?.() || mongoose.connection.client;
+        const type = client?.topology?.description?.type;
+        return type === "ReplicaSetWithPrimary" || type === "Sharded";
+    } catch {
+        return false;
+    }
+}
+```
+
+- **On Replica Sets (e.g. MongoDB Atlas):** Uses distributed transactions (`session.withTransaction`).
+- **On Standalone Instances:** Uses atomic conditional updates (`{ "variants.stock": { $gte: quantity } }`) to prevent stock from dropping below zero under race conditions.
+
+### 2. Idempotency & Request Fingerprinting
+Prevents duplicate orders and double-charging from accidental double clicks or retries:
+1. Client generates a UUID `idempotencyKey` when mounting the checkout view.
+2. Server computes an HMAC SHA-256 fingerprint:
+   $$\text{Fingerprint} = \text{SHA-256}\left(\text{customerId} + \sum (\text{SKU} \times \text{Qty}) + \text{ShippingAddress} + \text{Total}\right)$$
+3. If an identical key and fingerprint are received, the existing order is returned without deducting double stock.
+
+### 3. Timing-Safe Payment Verification
+Prevents client-side callback tampering:
+```javascript
+const expectedSignature = crypto
+    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest("hex");
+
+const isAuthentic = crypto.timingSafeEqual(
+    Buffer.from(expectedSignature),
+    Buffer.from(razorpaySignature)
+);
+```
+Uses `crypto.timingSafeEqual` to protect against timing attacks.
+
+### 4. Binary Magic-Byte File Sniffing
+Validates uploaded files by inspecting the raw first 12 bytes of the memory buffer to prevent script execution through disguised image extensions:
+- **JPEG:** Signature `0xFF 0xD8 0xFF`
+- **PNG:** Signature `137, 80, 78, 71, 13, 10, 26, 10`
+- **WebP:** Signature `RIFF....WEBP`
 
 ---
 
-## Local Development Setup
+## Multi-Vendor Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer as Customer
+    participant Client as React Client
+    participant Server as Express Server
+    participant Gateway as Razorpay
+    participant DB as MongoDB
+    actor Seller as Merchant
+
+    Customer->>Client: Place order with items from Store A & B
+    Client->>Server: POST /api/orders/razorpay/create-order
+    Server->>DB: Check stock availability
+    Server->>Gateway: Initialize Razorpay order (amount in paise)
+    Gateway-->>Client: Return razorpayOrderId
+    Customer->>Gateway: Complete payment in modal
+    Gateway-->>Client: Return paymentId & signature
+    
+    Client->>Server: POST /api/orders/razorpay/verify-payment
+    Server->>Server: Verify HMAC SHA-256 signature
+    Server->>DB: Deduct stock + Save order with item-level storeId
+    Server-->>Client: Order confirmed
+    
+    par Store A Fulfillment
+        Seller->>Server: PATCH /api/seller/orders/:id/items/:sku (status: shipped)
+        Server->>DB: Update Store A item to shipped
+    and Store B Fulfillment
+        Server->>DB: Store B item remains processing
+    end
+```
+
+---
+
+## API Endpoints
+
+### Authentication (`/api/auth`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public | Register new account |
+| `POST` | `/api/auth/login` | Public | Login and set httpOnly cookie |
+| `GET` | `/api/auth/me` | Authenticated | Get current user profile and address book |
+| `PATCH` | `/api/auth/address` | Authenticated | Save new shipping address |
+
+### Products (`/api/products`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/products` | Public | Get products with filters and search |
+| `GET` | `/api/products/:id` | Public | Get single product and its variants |
+| `POST` | `/api/products` | Seller | Create a new product listing |
+| `PUT` | `/api/products/:id` | Seller | Update existing product details |
+| `PATCH` | `/api/products/:id/status` | Seller | Toggle status (draft, active, archived) |
+
+### Orders & Payments (`/api/orders`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/orders` | Customer | Place order (Cash on Delivery) |
+| `GET` | `/api/orders/my-orders` | Customer | Get customer order history |
+| `PATCH` | `/api/orders/:id/cancel` | Customer | Cancel order and restore stock |
+| `POST` | `/api/orders/razorpay/create-order` | Customer | Create Razorpay order |
+| `POST` | `/api/orders/razorpay/verify-payment` | Customer | Verify payment signature and save order |
+
+### Seller Studio (`/api/seller`, `/api/stores`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/stores/apply` | Authenticated | Submit seller application |
+| `GET` | `/api/stores/:slug` | Public | Public store collection view |
+| `GET` | `/api/seller/analytics` | Seller | Get seller revenue, units, and order counts |
+| `GET` | `/api/seller/orders` | Seller | Get orders containing seller's items |
+| `PATCH` | `/api/seller/orders/:id/items/:sku` | Seller | Update item shipping status |
+
+---
+
+## Getting Started
 
 ### Prerequisites
-
-Ensure the following are installed:
-
-- Node.js
-- npm
-- Git
-- MongoDB Atlas account
-- Cloudinary account
+- Node.js (v18 or higher)
+- MongoDB instance (local or MongoDB Atlas)
+- Razorpay account (test mode keys)
 
 ### 1. Clone the Repository
-
 ```bash
-git clone https://github.com/dulmisliyanage/VESTRA.git
-cd VESTRA
+git clone https://github.com/AtharvaaButte/VESTRA-Multi-Vendor-Luxury-Fashion-E-Commerce-Marketplace.git
+cd VESTRA-Multi-Vendor-Luxury-Fashion-E-Commerce-Marketplace
 ```
 
-### 2. Backend Setup
-
-Navigate to the backend directory:
-
+### 2. Configure Environment
+Copy the example environment file:
 ```bash
-cd server
+cp server/.env.example server/.env
 ```
 
-Install dependencies:
-
-```bash
-npm install
-```
-
-Create a `.env` file inside the `server` directory.
-
-Example configuration:
-
+Configure `server/.env`:
 ```env
 PORT=5000
 NODE_ENV=development
-
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-
 CLIENT_URL=http://localhost:5173
-
-CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-CLOUDINARY_API_KEY=your_cloudinary_api_key
-CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+MONGO_URI=mongodb://localhost:27017/vestra_db
+JWT_SECRET=your_jwt_secret_min_32_characters
+RAZORPAY_KEY_ID=rzp_test_your_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-Replace the placeholder values with your own credentials.
-
-Start the development server:
-
+### 3. Install Dependencies
 ```bash
-npm run dev
-```
+# Install server packages
+cd server
+npm install
 
-The backend runs locally at:
-
-```text
-http://localhost:5000
-```
-
-### 3. Frontend Setup
-
-Open another terminal and navigate to the frontend directory from the project root:
-
-```bash
-cd client
-```
-
-Install dependencies:
-
-```bash
+# Install client packages
+cd ../client
 npm install
 ```
 
-Create a `.env` file inside the `client` directory:
+### 4. Seed Database & Create Admin
+```bash
+# Populate demo fashion catalog with variant stock
+cd ../server
+node scripts/seedProducts.js --reset
 
-```env
-VITE_API_URL=http://localhost:5000/api
+# Create default administrator account (admin@vestra.in / Admin@12345678)
+node scripts/createAdmin.js
 ```
 
-Start the frontend:
-
+### 5. Run the Application
+Open two terminal windows:
 ```bash
+# Terminal 1: Backend API (port 5000)
+cd server
+npm run dev
+
+# Terminal 2: Frontend client (port 5173)
+cd client
 npm run dev
 ```
 
-Open:
-
-```text
-http://localhost:5173
-```
+Open `http://localhost:5173` in your browser.
 
 ---
 
-## Environment Variables
+## Security & Reliability
 
-### Backend Variables
-
-| Variable | Description |
-|----------|-------------|
-| PORT | Backend server port |
-| NODE_ENV | Application environment |
-| MONGO_URI | MongoDB Atlas connection string |
-| JWT_SECRET | Secret used for JWT signing |
-| CLIENT_URL | Allowed frontend origin |
-| CLOUDINARY_CLOUD_NAME | Cloudinary cloud name |
-| CLOUDINARY_API_KEY | Cloudinary API key |
-| CLOUDINARY_API_SECRET | Cloudinary API secret |
-| RAZORPAY_KEY_ID | Razorpay Key Identifier |
-| RAZORPAY_KEY_SECRET | Razorpay Key Secret |
-
-### Frontend Variables
-
-| Variable | Description |
-|----------|-------------|
-| VITE_API_URL | Backend API base URL |
-| VITE_RAZORPAY_KEY_ID | Razorpay public Key ID for client modal |
-
-**Security Note:** Never commit `.env` files, passwords, API secrets, or database credentials to GitHub.
+| Vulnerability / Risk | Mitigation in VESTRA |
+| :--- | :--- |
+| **NoSQL Injection** | Strict Mongoose schemas with type validation; query operator stripping. |
+| **Cross-Site Scripting (XSS)** | React JSX escaping; description inputs length-capped and sanitized. |
+| **Session Hijacking** | JWT stored in `httpOnly`, `SameSite=None`, `Secure` cookies with 24-hour expiration. |
+| **Price Tampering** | Totals recalculated server-side directly from active MongoDB records before billing. |
+| **Malicious File Uploads** | In-memory RAM buffer; 12-byte binary magic-byte inspection; forced conversion to `.webp`. |
+| **Double Spending / Replay** | Idempotency keys and request fingerprint checksums stored with unique DB indexes. |
 
 ---
 
 ## Deployment
 
-VESTRA is deployed using the following services:
-
-| Component | Hosting Platform |
-|-----------|------------------|
-| Frontend | Vercel |
-| Backend | Render |
-| Database | MongoDB Atlas |
-| Product Images | Cloudinary |
-| Source Code | GitHub |
-
-### Production URLs
-
-Frontend:
-
-https://vestra-delta-three.vercel.app
-
-Backend:
-
-https://vestra-api-bznn.onrender.com
-
-The frontend communicates with the backend using the configured `VITE_API_URL` environment variable.
-
-The backend uses `CLIENT_URL` to configure the allowed frontend origin.
-
----
-
-## Security Features
-
-- JWT-based authentication
-- HTTP-only authentication cookies
-- Role-based access control
-- Protected backend routes
-- Server-side product and inventory validation
-- MongoDB transactions for checkout
-- Checkout idempotency handling
-- Environment-based secret configuration
-
-Further security testing and production hardening are recommended before handling real commercial transactions.
-
----
-
-## Future Improvements
-
-- Online payment gateway integration
-- Advanced search and product filtering
-- Wishlist functionality
-- Customer product reviews and ratings
-- Seller sales analytics
-- Email notifications
-- Enhanced accessibility
-- Automated unit and integration tests
-- Performance optimization
-- Additional production security improvements
-
----
-
-## Project Status
-
-**Status: Deployed — Active Development**
-
-The core multi-vendor e-commerce application has been developed and deployed.
-
-Future development will focus on improving user experience, performance, security, and additional marketplace features.
+- **Frontend:** Hosted on **Vercel** with SPA rewrites configured in `client/vercel.json`.
+- **Backend:** Hosted on **Render** (Node.js runtime) with `trust proxy: 1` enabled for cross-domain cookies.
+- **Database:** Hosted on **MongoDB Atlas** (M0/M10 replica set cluster).
+- **Media Assets:** Hosted on **Cloudinary** CDN.
 
 ---
 
 ## Author
 
-**Dulmi Sawindi**
-
-GitHub: https://github.com/dulmisliyanage
-
----
-
-## License
-
-No license has been specified for this project.
+**Atharva Butte**  
+- Email: [atharvabutte03@gmail.com](mailto:atharvabutte03@gmail.com)  
+- GitHub: [@AtharvaaButte](https://github.com/AtharvaaButte)  
+- Repository: [VESTRA-Multi-Vendor-Luxury-Fashion-E-Commerce-Marketplace](https://github.com/AtharvaaButte/VESTRA-Multi-Vendor-Luxury-Fashion-E-Commerce-Marketplace)
