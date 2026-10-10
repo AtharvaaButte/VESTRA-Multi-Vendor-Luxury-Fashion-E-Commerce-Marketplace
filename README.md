@@ -13,8 +13,16 @@ VESTRA connects independent fashion brands with consumers through a centralized 
 
 ---
 
+## Live Links
+
+- **Web Application:** [https://vestra-zeta.vercel.app](https://vestra-zeta.vercel.app)
+- **API Endpoint:** [https://vestra-api-xi4b.onrender.com/api](https://vestra-api-xi4b.onrender.com/api)
+
+---
+
 ## Table of Contents
 
+- [Live Links](#live-links)
 - [Overview](#overview)
 - [Architecture](#architecture)
 - [Features](#features)
@@ -328,9 +336,9 @@ Open `http://localhost:5173` in your browser.
 
 ## Deployment
 
-- **Frontend:** Hosted on **Vercel** with SPA rewrites configured in `client/vercel.json`.
-- **Backend:** Hosted on **Render** (Node.js runtime) with `trust proxy: 1` enabled for cross-domain cookies.
-- **Database:** Hosted on **MongoDB Atlas** (M0/M10 replica set cluster).
+- **Frontend:** Hosted on **Vercel** ([vestra-zeta.vercel.app](https://vestra-zeta.vercel.app)) with SPA rewrites configured in `client/vercel.json`.
+- **Backend:** Hosted on **Render** ([vestra-api-xi4b.onrender.com](https://vestra-api-xi4b.onrender.com)) with `trust proxy: 1` enabled for cross-domain cookies.
+- **Database:** Hosted on **MongoDB Atlas** (M0 replica set cluster).
 - **Media Assets:** Hosted on **Cloudinary** CDN.
 
 ---
